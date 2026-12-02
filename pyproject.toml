@@ -3,7 +3,8 @@ name = "pump-scripts"
 version = "0.0.0"
 requires-python = ">=3.13"
 dependencies = [
-    "requests>=2.33.1",
+    "httpx>=0.29.0",
     "rich>=15.0.0",
     "semver>=3.1.0",
+    "textual>=8.2.8",
 ]
