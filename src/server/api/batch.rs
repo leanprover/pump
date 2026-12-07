@@ -15,14 +15,19 @@ use crate::{
     storage::{BatchState, data::BatchV0},
 };
 
+/// Anyone may view a batch, but sensitive data is only shown to authenticated
+/// clients.
 pub async fn get_by_id(
-    _client: AuthedClient,
+    client: Option<AuthedClient>,
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<Batch>, Error> {
     let store = state.batches.lock().unwrap();
     let (batch_state, batch) = store.get(&id)?.ok_or(Error::NotFound)?;
-    let info = runner::get_batch_info(&state, &store, batch_state, &batch)?;
+    let mut info = runner::get_batch_info(&state, &store, batch_state, &batch)?;
+    if client.is_none() {
+        info.callback_url = None;
+    }
     Ok(Json(info))
 }
 

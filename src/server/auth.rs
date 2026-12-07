@@ -1,5 +1,5 @@
 use axum::{
-    extract::FromRequestParts,
+    extract::{FromRequestParts, OptionalFromRequestParts},
     http::{HeaderValue, StatusCode, header, request::Parts},
     response::{IntoResponse, Response},
 };
@@ -36,16 +36,37 @@ impl FromRequestParts<AppState> for AuthedClient {
             .headers
             .typed_get::<Authorization<Basic>>()
             .ok_or(Unauthorized)?;
-
-        state
-            .config
-            .clients
-            .get(auth.username())
-            .filter(|pw| *pw == auth.password())
-            .ok_or(Unauthorized)?;
-
-        Ok(Self {
-            name: auth.username().to_string(),
-        })
+        authenticate(state, &auth)
     }
+}
+
+/// Anonymous if there are no credentials, but rejects invalid credentials.
+impl OptionalFromRequestParts<AppState> for AuthedClient {
+    type Rejection = Unauthorized;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Option<Self>, Self::Rejection> {
+        match parts.headers.typed_get::<Authorization<Basic>>() {
+            None => Ok(None),
+            Some(auth) => authenticate(state, &auth).map(Some),
+        }
+    }
+}
+
+fn authenticate(
+    state: &AppState,
+    auth: &Authorization<Basic>,
+) -> Result<AuthedClient, Unauthorized> {
+    state
+        .config
+        .clients
+        .get(auth.username())
+        .filter(|pw| *pw == auth.password())
+        .ok_or(Unauthorized)?;
+
+    Ok(AuthedClient {
+        name: auth.username().to_string(),
+    })
 }

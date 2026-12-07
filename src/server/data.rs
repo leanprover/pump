@@ -24,6 +24,8 @@ pub struct Batch {
     ///
     /// If the POST is unsuccessful, it will be retried a limited number of
     /// times.
+    ///
+    /// Always `None` when the batch is retrieved without authentication.
     pub callback_url: Option<String>,
 
     /// Status of all jobs, by their job id.
