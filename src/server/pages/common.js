@@ -47,6 +47,21 @@ function link(href, text, title) {
   return a;
 }
 
+function batchLink(id) {
+  const a = link(`/batch/${id}`, id.slice(0, 10), id);
+  a.className = "mono";
+  return a;
+}
+
+/** A progress bar for an object with jobs_* counts. */
+function progressNode(counts) {
+  const bar = el("progress");
+  bar.max = counts.jobs || 1;
+  bar.value = counts.jobs_finished;
+  bar.title = `${counts.jobs_finished} of ${counts.jobs} jobs finished`;
+  return el("span", "progress", bar, ` ${counts.jobs_finished}/${counts.jobs}`);
+}
+
 /** The last path segment of the current URL, i.e. the job id. */
 function idFromPath() {
   const parts = location.pathname.split("/").filter((p) => p);

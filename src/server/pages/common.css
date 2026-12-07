@@ -107,6 +107,7 @@ th {
   color: var(--muted);
   font-weight: 600;
 }
+th.num,
 td.num {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -174,4 +175,13 @@ pre.box {
 }
 .json-literal {
   color: var(--json-literal);
+}
+
+/* Progress bars */
+.progress {
+  font-variant-numeric: tabular-nums;
+}
+.progress progress {
+  vertical-align: middle;
+  width: 120px;
 }

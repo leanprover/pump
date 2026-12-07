@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Batch - pump</title>
+    <link rel="stylesheet" href="/static/common.css" />
+    <script src="/static/common.js"></script>
+  </head>
+  <body>
+    <nav><a href="/queue">← Queue</a></nav>
+    <h1>Batch</h1>
+    <div id="status">Loading…</div>
+    <dl class="info" id="info"></dl>
+    <h2>Jobs</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>State</th>
+            <th>Type</th>
+            <th>Repo</th>
+            <th>Sha</th>
+            <th>Options</th>
+            <th>Duration</th>
+          </tr>
+        </thead>
+        <tbody id="jobs"></tbody>
+      </table>
+    </div>
+
+    <script>
+      const REFRESH_MS = 5000;
+      const id = idFromPath();
+      document.title = `Batch ${id.slice(0, 10)} - pump`;
+
+      let batch = null;
+      let lastUpdate = null;
+      let lastError = null;
+
+      // Finished jobs last, so the interesting ones are at the top.
+      const STATE_ORDER = { running: 0, queued: 1, "not run": 2, finished: 3 };
+
+      function jobState(job) {
+        if (job.finished) return "finished";
+        if (job.started) return "running";
+        if (job.queued) return "queued";
+        return "not run";
+      }
+
+      function stateNode(job, state) {
+        if (state === "finished")
+          return link(`/job/${job.id}`, state, "View result");
+        if (state === "not run") return el("span", "muted", state);
+        const a = link(
+          `/queue/${job.id}`,
+          state,
+          state === "running" ? "View log" : "View job",
+        );
+        a.className = state === "running" ? "running" : "muted";
+        return a;
+      }
+
+      function render() {
+        if (!batch) return;
+        const now = Date.now();
+
+        const jobs = Object.values(batch.jobs).map((job) => [
+          job,
+          jobState(job),
+        ]);
+        jobs.sort(
+          ([a, sa], [b, sb]) =>
+            STATE_ORDER[sa] - STATE_ORDER[sb] ||
+            (a.queued ?? "").localeCompare(b.queued ?? "") ||
+            a.id.localeCompare(b.id),
+        );
+
+        const counts = {
+          jobs: jobs.length,
+          jobs_finished: 0,
+          jobs_running: 0,
+          jobs_queued: 0,
+        };
+        for (const [, state] of jobs) {
+          if (state === "finished") counts.jobs_finished++;
+          if (state === "running") counts.jobs_running++;
+          if (state === "queued") counts.jobs_queued++;
+        }
+        const notRun =
+          jobs.length -
+          counts.jobs_finished -
+          counts.jobs_running -
+          counts.jobs_queued;
+
+        fillInfo(document.getElementById("info"), [
+          ["Id", el("span", "mono", batch.id)],
+          [
+            "State",
+            batch.running
+              ? el("span", "running", "running")
+              : el("span", "muted", "stopped"),
+          ],
+          ["Created", formatTimestamp(batch.created)],
+          ["Age", formatDuration(now - Date.parse(batch.created))],
+          ["Progress", progressNode(counts)],
+          ["Running", String(counts.jobs_running)],
+          ["Queued", String(counts.jobs_queued)],
+          ["Not run", notRun ? String(notRun) : ""],
+          ["Callback URL", batch.callback_url ?? ""],
+        ]);
+
+        const rows = jobs.map(([job, state]) => {
+          let duration = "";
+          if (job.started) {
+            const end = job.finished ? Date.parse(job.finished) : now;
+            duration = formatDuration(end - Date.parse(job.started));
+          }
+          const tr = el(
+            "tr",
+            null,
+            el("td", null, stateNode(job, state)),
+            el("td", null, job.input.type),
+            el("td", null, repoNode(job.input.source)),
+            el("td", null, shaNode(job.input)),
+            el("td", "muted", inputOptions(job.input)),
+            el("td", "num", duration),
+          );
+          tr.title = job.id;
+          return tr;
+        });
+        document.getElementById("jobs").replaceChildren(...rows);
+
+        let text = "";
+        if (lastUpdate)
+          text = `updated ${formatDuration(now - lastUpdate)} ago`;
+        if (lastError)
+          text += `${text ? " · " : ""}refresh failed: ${lastError}`;
+        setStatus(text, lastError !== null);
+      }
+
+      async function refresh() {
+        try {
+          const data = await fetchJson(`/v1/batch/${id}`);
+          if (data === null) {
+            setStatus("No batch with this id.", true);
+            return; // Batches never appear after the fact, so stop polling.
+          }
+          batch = data;
+          lastUpdate = Date.now();
+          lastError = null;
+        } catch (e) {
+          lastError = e.message;
+        }
+        render();
+        setTimeout(refresh, REFRESH_MS);
+      }
+
+      setInterval(render, 1000);
+      refresh();
+    </script>
+  </body>
+</html>

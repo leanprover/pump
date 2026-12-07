@@ -17,6 +17,7 @@ pub async fn run(state: AppState) -> anyhow::Result<()> {
         .route("/", get(pages::root))
         .route("/queue", get(pages::queue))
         .route("/queue/{id}", get(pages::run))
+        .route("/batch/{id}", get(pages::batch))
         .route("/job/{id}", get(pages::job))
         .route("/static/common.css", get(pages::common_css))
         .route("/static/common.js", get(pages::common_js))

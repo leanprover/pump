@@ -8,19 +8,22 @@ use crate::{
     AppState, runner,
     server::{
         api::Error,
-        data::{JobStatus, Run},
+        data::{BatchSummary, JobStatus, Run},
     },
 };
 
 #[derive(Serialize)]
 pub struct GetReply {
+    /// Running and pending jobs, sorted by when they were queued.
     jobs: Vec<JobStatus>,
+    /// Active batches, sorted by when they were created.
+    batches: Vec<BatchSummary>,
 }
 
 pub async fn get(State(state): State<AppState>) -> Result<Json<GetReply>, Error> {
     let store = state.batches.lock().unwrap();
-    let jobs = runner::get_queue(&state, &store)?;
-    Ok(Json(GetReply { jobs }))
+    let (jobs, batches) = runner::get_queue(&state, &store)?;
+    Ok(Json(GetReply { jobs, batches }))
 }
 
 #[derive(Deserialize)]

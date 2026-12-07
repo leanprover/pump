@@ -10,6 +10,24 @@
   <body>
     <h1>Queue</h1>
     <div id="status">Loading…</div>
+    <h2>Active batches</h2>
+    <p class="muted" id="no-batches" hidden>No active batches.</p>
+    <div class="table-wrap" id="batches-wrap" hidden>
+      <table>
+        <thead>
+          <tr>
+            <th>Batch</th>
+            <th>Progress</th>
+            <th class="num">Finished</th>
+            <th class="num">Running</th>
+            <th class="num">Queued</th>
+            <th class="num">Age</th>
+          </tr>
+        </thead>
+        <tbody id="batches"></tbody>
+      </table>
+    </div>
+    <h2>Jobs</h2>
     <div class="table-wrap">
       <table>
         <thead>
@@ -30,8 +48,10 @@
       const REFRESH_MS = 5000;
 
       const jobsEl = document.getElementById("jobs");
+      const batchesEl = document.getElementById("batches");
 
       let jobs = [];
+      let batches = [];
       let lastUpdate = null;
       let lastError = null;
 
@@ -67,10 +87,30 @@
         });
         jobsEl.replaceChildren(...rows);
 
+        const batchRows = batches.map((batch) => {
+          const tr = el(
+            "tr",
+            null,
+            el("td", null, batchLink(batch.id)),
+            el("td", null, progressNode(batch)),
+            el("td", "num", String(batch.jobs_finished)),
+            el("td", "num", String(batch.jobs_running)),
+            el("td", "num", String(batch.jobs_queued)),
+            el("td", "num", formatDuration(now - Date.parse(batch.created))),
+          );
+          tr.title = `Created ${formatTimestamp(batch.created)}`;
+          return tr;
+        });
+        batchesEl.replaceChildren(...batchRows);
+        if (lastUpdate) {
+          document.getElementById("batches-wrap").hidden = batches.length === 0;
+          document.getElementById("no-batches").hidden = batches.length > 0;
+        }
+
         if (!lastUpdate && !lastError) return;
         const nRunning = jobs.filter((j) => j.started).length;
         const nQueued = jobs.length - nRunning;
-        let text = `${nRunning} running, ${nQueued} queued`;
+        let text = `${nRunning} running, ${nQueued} queued, ${batches.length} active ${batches.length === 1 ? "batch" : "batches"}`;
         if (lastUpdate) {
           text += ` · updated ${formatDuration(now - lastUpdate)} ago`;
         }
@@ -84,6 +124,7 @@
           // Running jobs first, then by queue time (server already sorts by
           // queue time).
           jobs = data.jobs.sort((a, b) => !!b.started - !!a.started);
+          batches = data.batches;
           lastUpdate = Date.now();
           lastError = null;
         } catch (e) {

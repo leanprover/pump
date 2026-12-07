@@ -10,7 +10,7 @@ use crate::{
     AppState, TICK_INTERVAL,
     data::{JobInput, JobQuery, Source},
     impeller::{self, Log, threads_for_input, version_for_input},
-    server::data::{Batch, JobStatus},
+    server::data::{Batch, BatchSummary, JobStatus},
     storage::{
         BatchState, BatchStore,
         data::{BatchV0, JobResultV0},
@@ -174,19 +174,23 @@ fn analyze_queue(state: &AppState, runs: &Runs, batches: &[BatchV0]) -> anyhow::
     })
 }
 
-/// Running and pending jobs, sorted by when they were queued.
+/// Running and pending jobs, sorted by when they were queued, as well as all
+/// active batches, sorted by when they were created.
 ///
 /// If a job is both currently running and also pending, only the running job
 /// will be listed.
-pub fn get_queue(state: &AppState, store: &BatchStore) -> anyhow::Result<Vec<JobStatus>> {
+pub fn get_queue(
+    state: &AppState,
+    store: &BatchStore,
+) -> anyhow::Result<(Vec<JobStatus>, Vec<BatchSummary>)> {
     let runs = state.runs.lock().unwrap();
     let batches = &store.list(BatchState::Running)?;
     let queue = analyze_queue(state, &runs, batches)?;
 
-    let mut result = vec![];
+    let mut jobs = vec![];
 
     for run in runs.0.values() {
-        result.push(JobStatus {
+        jobs.push(JobStatus {
             id: run.input.id(),
             input: run.input.clone(),
             queued: Some(run.queued),
@@ -199,7 +203,7 @@ pub fn get_queue(state: &AppState, store: &BatchStore) -> anyhow::Result<Vec<Job
         if runs.0.contains_key(&pending.input.id()) {
             continue;
         }
-        result.push(JobStatus {
+        jobs.push(JobStatus {
             id: pending.input.id(),
             input: pending.input.clone(),
             queued: Some(pending.queued),
@@ -208,9 +212,16 @@ pub fn get_queue(state: &AppState, store: &BatchStore) -> anyhow::Result<Vec<Job
         });
     }
 
-    result.sort_by(|a, b| (a.queued, &a.id).cmp(&(b.queued, &b.id)));
+    jobs.sort_by(|a, b| (a.queued, &a.id).cmp(&(b.queued, &b.id)));
 
-    Ok(result)
+    let mut summaries = vec![];
+    for batch in batches {
+        let info = batch_info(state, &runs, &queue, true, batch)?;
+        summaries.push(BatchSummary::new(&info));
+    }
+    summaries.sort_by(|a, b| (a.created, &a.id).cmp(&(b.created, &b.id)));
+
+    Ok((jobs, summaries))
 }
 
 /// The API view of a batch.
@@ -220,12 +231,20 @@ pub fn get_batch_info(
     batch_state: BatchState,
     batch: &BatchV0,
 ) -> anyhow::Result<Batch> {
-    let running = batch_state == BatchState::Running;
-
     let batches = store.list(BatchState::Running)?;
     let runs = state.runs.lock().unwrap();
     let queue = analyze_queue(state, &runs, &batches)?;
+    let running = batch_state == BatchState::Running;
+    batch_info(state, &runs, &queue, running, batch)
+}
 
+fn batch_info(
+    state: &AppState,
+    runs: &Runs,
+    queue: &Queue,
+    running: bool,
+    batch: &BatchV0,
+) -> anyhow::Result<Batch> {
     let mut jobs = HashMap::new();
     for query in &batch.jobs {
         let id = query.input.id();

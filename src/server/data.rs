@@ -38,6 +38,40 @@ pub struct Batch {
     pub jobs: HashMap<String, JobStatus>,
 }
 
+/// A short overview of a batch.
+#[derive(Debug, Clone, Serialize)]
+pub struct BatchSummary {
+    pub id: String,
+
+    /// When the batch was created.
+    pub created: Timestamp,
+
+    /// Number of jobs in the batch.
+    pub jobs: usize,
+    /// Number of jobs not yet started, or not yet started recently enough.
+    pub jobs_queued: usize,
+    /// Number of jobs currently being executed.
+    pub jobs_running: usize,
+    /// Number of jobs with a result satisfying the batch's query.
+    pub jobs_finished: usize,
+}
+
+impl BatchSummary {
+    pub fn new(batch: &Batch) -> Self {
+        let statuses = || batch.jobs.values();
+        Self {
+            id: batch.id.clone(),
+            created: batch.created,
+            jobs: batch.jobs.len(),
+            jobs_queued: statuses().filter(|j| j.started.is_none()).count(),
+            jobs_running: statuses()
+                .filter(|j| j.started.is_some() && j.finished.is_none())
+                .count(),
+            jobs_finished: statuses().filter(|j| j.finished.is_some()).count(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct JobStatus {
     pub id: String,

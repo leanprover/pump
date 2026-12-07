@@ -22,6 +22,11 @@ pub async fn run() -> Html<&'static str> {
     Html(include_str!("pages/run.html"))
 }
 
+/// The status of a batch and its jobs.
+pub async fn batch() -> Html<&'static str> {
+    Html(include_str!("pages/batch.html"))
+}
+
 /// The result of a finished job.
 pub async fn job() -> Html<&'static str> {
     Html(include_str!("pages/job.html"))
