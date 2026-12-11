@@ -71,12 +71,20 @@ pub struct PackStore {
 }
 
 impl PackStore {
-    pub fn new(dir: PathBuf) -> anyhow::Result<Self> {
-        fs::create_dir_all(&dir).with_context(|| format!("failed to create {}", dir.display()))?;
-        // Impeller is given paths in here, so they shouldn't depend on its cwd.
-        let dir = dir
-            .canonicalize()
-            .with_context(|| format!("failed to resolve {}", dir.display()))?;
+    /// Open the store. The dir is only created if `create` is set (i.e. if
+    /// packing is enabled). Otherwise, a missing dir is treated as empty.
+    pub fn new(dir: PathBuf, create: bool) -> anyhow::Result<Self> {
+        if create {
+            fs::create_dir_all(&dir)
+                .with_context(|| format!("failed to create {}", dir.display()))?;
+        }
+        // Impeller is given paths in here, so they should be absolute.
+        // A missing dir may fail to canonicalize.
+        let resolved = match dir.canonicalize() {
+            Err(e) if !create && e.kind() == ErrorKind::NotFound => std::path::absolute(&dir),
+            result => result,
+        };
+        let dir = resolved.with_context(|| format!("failed to resolve {}", dir.display()))?;
         Ok(Self { dir })
     }
 
@@ -123,8 +131,11 @@ impl PackStore {
             return Ok(());
         };
 
-        let entries = fs::read_dir(&self.dir)
-            .with_context(|| format!("failed to list {}", self.dir.display()))?;
+        let entries = match fs::read_dir(&self.dir) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
+            Err(e) => Err(e).with_context(|| format!("failed to list {}", self.dir.display()))?,
+        };
 
         for entry in entries {
             let entry = entry?;
@@ -169,7 +180,7 @@ mod tests {
     #[test]
     fn put_get_cleanup() {
         let dir = TempDir::new().unwrap();
-        let store = PackStore::new(dir.path().to_path_buf()).unwrap();
+        let store = PackStore::new(dir.path().to_path_buf(), true).unwrap();
         assert_eq!(store.get("../foo"), None);
 
         // No archive created.
@@ -200,9 +211,21 @@ mod tests {
     }
 
     #[test]
+    fn missing_dir_not_created() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("packs");
+        let store = PackStore::new(path.clone(), false).unwrap();
+        assert!(!path.exists());
+        assert!(store.dir.is_absolute());
+        assert_eq!(store.get(HASH), None);
+        store.cleanup(Duration::ZERO).unwrap();
+        assert!(!path.exists());
+    }
+
+    #[test]
     fn invalid_hash_is_rejected() {
         let dir = TempDir::new().unwrap();
-        let store = PackStore::new(dir.path().to_path_buf()).unwrap();
+        let store = PackStore::new(dir.path().to_path_buf(), true).unwrap();
         let tmp = store.tmp().unwrap();
         fs::write(tmp.path(), "archive").unwrap();
         let pack = Pack {

@@ -118,7 +118,7 @@ async fn main() -> anyhow::Result<()> {
     let repos_dir = Box::leak(Box::new(args.repos_dir));
     let jobs = JobStore::new(args.job_dir)?;
     let batches = BatchStore::new(args.batch_dir)?;
-    let packs = PackStore::new(args.pack_dir)?;
+    let packs = PackStore::new(args.pack_dir, config.pack.enabled)?;
 
     let state = AppState {
         config,
