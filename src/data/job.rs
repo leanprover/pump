@@ -23,6 +23,8 @@ pub struct BuildVersionInput {
     pub sha: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub override_toolchain: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub update: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub build: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -105,6 +107,7 @@ mod tests {
                 source: source(),
                 sha: sha(),
                 override_toolchain: None,
+                update: false,
                 build: None,
                 lint: None,
                 test: None,
@@ -118,6 +121,7 @@ mod tests {
                 source: source(),
                 sha: sha(),
                 override_toolchain: Some("leanprover/lean4:v4.20.0".to_string()),
+                update: false,
                 build: Some(true),
                 lint: Some(false),
                 test: Some(true),
@@ -125,5 +129,21 @@ mod tests {
             .id(),
             "eec4e451cf10b4d60c0586c2757d199996dfc13791860cd3bacbd8ae7669f1f0"
         );
+    }
+
+    #[test]
+    fn update_roundtrip() {
+        let input = JobInput::BuildVersion(BuildVersionInput {
+            source: source(),
+            sha: sha(),
+            override_toolchain: None,
+            update: true,
+            build: None,
+            lint: None,
+            test: None,
+        });
+        let json = serde_json::to_string(&input).unwrap();
+        assert!(json.contains(r#""update":true"#));
+        assert_eq!(serde_json::from_str::<JobInput>(&json).unwrap(), input);
     }
 }

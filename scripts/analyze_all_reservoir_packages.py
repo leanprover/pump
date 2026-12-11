@@ -58,6 +58,7 @@ class Args:
     skip_version: bool
     skip_build: bool
     override_toolchain: str | None
+    update: bool
 
 
 ############
@@ -533,6 +534,8 @@ class PumpApp(App[None]):
         self.sub_title = self.pump.url
         if self.args.override_toolchain:
             self.sub_title += f" · toolchain {self.args.override_toolchain}"
+        if self.args.update:
+            self.sub_title += " · lake update"
         table = self.query_one(DataTable)
         for key, (label, width, _) in COLUMNS.items():
             table.add_column(label, key=key, width=width)
@@ -620,6 +623,8 @@ class PumpApp(App[None]):
                 }
                 if self.args.override_toolchain:
                     p.build.input["override_toolchain"] = self.args.override_toolchain
+                if self.args.update:
+                    p.build.input["update"] = True
                 p.build.state = "waiting"
                 jobs.append(p.build)
         await self.run_batch(self.version_stage, jobs, self.args.max_age)
@@ -979,6 +984,11 @@ def main() -> None:
         "--override-toolchain",
         metavar="TOOLCHAIN",
         help="build with this toolchain, e.g. leanprover/lean4:v4.20.0",
+    )
+    parser.add_argument(
+        "--update",
+        action="store_true",
+        help="run `lake update` before building versions",
     )
     args = parser.parse_args(namespace=Args())
 

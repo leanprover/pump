@@ -71,6 +71,7 @@ function idFromPath() {
 function inputOptions(input) {
   const parts = [];
   if (input.override_toolchain) parts.push(input.override_toolchain);
+  if (input.update) parts.push("update");
   for (const key of ["build", "lint", "test"]) {
     if (input[key] !== undefined) parts.push(`${key}=${input[key]}`);
   }

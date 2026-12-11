@@ -109,6 +109,10 @@ fn command_for_input(state: &AppState, input: &JobInput, threads: usize) -> Comm
                 cmd.arg("--override-toolchain").arg(toolchain);
             }
 
+            if input.update {
+                cmd.arg("--update");
+            }
+
             for (flag, value) in [
                 ("build", input.build),
                 ("test", input.test),
