@@ -52,10 +52,13 @@ async fn tick_batch(
         return Ok(());
     }
 
-    let body = {
+    let mut body = {
         let store = state.batches.lock().unwrap();
         runner::get_batch_info(state, &store, BatchState::Stopping, batch)?
     };
+    if batch.callback_compact {
+        body.compact();
+    }
 
     let Err(e) = post(client, url, &body).await else {
         return stop(state, &batch.id);

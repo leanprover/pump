@@ -217,7 +217,7 @@ pub fn get_queue(
     let mut summaries = vec![];
     for batch in batches {
         let info = batch_info(state, &runs, &queue, true, batch)?;
-        summaries.push(BatchSummary::new(&info));
+        summaries.push(BatchSummary::new(info));
     }
     summaries.sort_by(|a, b| (a.created, &a.id).cmp(&(b.created, &b.id)));
 
@@ -285,7 +285,11 @@ fn batch_info(
         created: batch.created,
         running,
         callback_url: batch.callback_url.clone(),
-        jobs,
+        callback_compact: batch.callback_compact,
+        jobs: Some(jobs),
+        job_ids_queued: None,
+        job_ids_started: None,
+        job_ids_finished: None,
     })
 }
 

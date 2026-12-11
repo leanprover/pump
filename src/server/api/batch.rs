@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
 };
 use jiff::Timestamp;
 use serde::Deserialize;
@@ -15,18 +15,30 @@ use crate::{
     storage::{BatchState, data::BatchV0},
 };
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GetQuery {
+    /// Return a more compact representation of the batch.
+    #[serde(default)]
+    pub compact: bool,
+}
+
 /// Anyone may view a batch, but sensitive data is only shown to authenticated
 /// clients.
 pub async fn get_by_id(
     client: Option<AuthedClient>,
     State(state): State<AppState>,
     Path(id): Path<String>,
+    Query(query): Query<GetQuery>,
 ) -> Result<Json<Batch>, Error> {
     let store = state.batches.lock().unwrap();
     let (batch_state, batch) = store.get(&id)?.ok_or(Error::NotFound)?;
     let mut info = runner::get_batch_info(&state, &store, batch_state, &batch)?;
     if client.is_none() {
         info.callback_url = None;
+    }
+    if query.compact {
+        info.compact();
     }
     Ok(Json(info))
 }
@@ -40,6 +52,8 @@ pub struct PostRequest {
     pub min_app_version: Option<AppVersion>,
 
     pub callback_url: Option<String>,
+    #[serde(default)]
+    pub callback_compact: bool,
 }
 
 /// Apply the batch-level defaults and validate the queries.
@@ -94,6 +108,7 @@ pub async fn post(
         user: client.name,
         created: Timestamp::now(),
         callback_url: request.callback_url,
+        callback_compact: request.callback_compact,
         jobs,
     };
 

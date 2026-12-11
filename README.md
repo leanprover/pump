@@ -11,7 +11,7 @@ Unknown fields are rejected. Authenticated endpoints use HTTP basic auth.
 | Method   | Endpoint         | Auth | Description                                                 | Request                                                 | Response                              |
 | -------- | ---------------- | ---- | ----------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------- |
 | `POST`   | `/v1/batch`      | yes  | Create a new batch of jobs, optionally with a callback URL. | [`PostRequest`](src/server/api/batch.rs)                | [`Batch`](src/server/data.rs)         |
-| `GET`    | `/v1/batch/{id}` | no¹  | Get a batch's current status.                               | -                                                       | [`Batch`](src/server/data.rs)         |
+| `GET`    | `/v1/batch/{id}` | no¹  | Get a batch's current status.                               | [`GetQuery`](src/server/api/batch.rs) (query string)    | [`Batch`](src/server/data.rs)         |
 | `DELETE` | `/v1/batch/{id}` | yes  | Abort a batch.                                              | -                                                       | [`Batch`](src/server/data.rs)         |
 | `GET`    | `/v1/job/{id}`   | no   | Retrieve the full results of a single job.                  | -                                                       | [`JobResult`](src/server/data.rs)     |
 | `GET`    | `/v1/pack/{sha}` | no   | Download an archive created by `lake pack` by its sha256.²  | -                                                       | `.tgz` archive                        |

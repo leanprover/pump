@@ -47,6 +47,8 @@ pub struct BatchV0 {
     pub created: Timestamp,
 
     pub callback_url: Option<String>,
+    #[serde(default)]
+    pub callback_compact: bool,
 
     pub jobs: Vec<JobQuery>,
 }
