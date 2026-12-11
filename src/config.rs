@@ -97,6 +97,26 @@ impl Default for FQueue {
     }
 }
 
+pub struct Pack {
+    /// Whether build-version jobs run `lake pack` after a successful build.
+    pub enabled: bool,
+    /// How long archives are kept after their creation.
+    pub max_age: Duration,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FPack {
+    pub enabled: Option<bool>,
+    pub max_age: Option<SignedDuration>,
+}
+
+impl Default for FPack {
+    fn default() -> Self {
+        serde_json::from_value(Value::Object(Map::new())).unwrap()
+    }
+}
+
 pub struct Callback {
     /// How often a callback is tried before giving up.
     pub max_tries: u32,
@@ -141,6 +161,9 @@ pub struct ConfigFile {
 
     #[serde(default)]
     pub queue: FQueue,
+
+    #[serde(default)]
+    pub pack: FPack,
 
     #[serde(default)]
     pub callback: FCallback,
@@ -207,6 +230,16 @@ impl ConfigFile {
             threads_build_version: self.queue.threads_build_version.unwrap_or(8),
         };
 
+        let pack = Pack {
+            enabled: self.pack.enabled.unwrap_or(false),
+            max_age: match self.pack.max_age {
+                Some(d) => d
+                    .try_into()
+                    .map_err(|_| anyhow!("pack.max_age must not be negative"))?,
+                None => Duration::from_secs(7 * 24 * 60 * 60), // One week
+            },
+        };
+
         let callback = Callback {
             max_tries: self.callback.max_tries.unwrap_or(7),
             retry_delay: match self.callback.retry_delay {
@@ -234,6 +267,7 @@ impl ConfigFile {
             server,
             impeller,
             queue,
+            pack,
             callback,
             clients,
         })
@@ -244,6 +278,18 @@ pub struct Config {
     pub server: Server,
     pub impeller: Impeller,
     pub queue: Queue,
+    pub pack: Pack,
     pub callback: Callback,
     pub clients: HashMap<String, String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pack_max_age() {
+        let config: ConfigFile = toml::from_str("[pack]\nmax_age = \"168h\"").unwrap();
+        assert_eq!(config.pack.max_age.unwrap().as_secs(), 7 * 24 * 3600);
+    }
 }

@@ -25,6 +25,7 @@ pub async fn run(state: AppState) -> anyhow::Result<()> {
         .route("/v1/batch/{id}", get(api::batch::get_by_id))
         .route("/v1/batch/{id}", delete(api::batch::delete_by_id))
         .route("/v1/job/{id}", get(api::job::get_by_id))
+        .route("/v1/pack/{sha256}", get(api::pack::get_by_sha256))
         .route("/v1/queue", get(api::queue::get))
         .route("/v1/queue/{id}", get(api::queue::get_by_id))
         .with_state(state);

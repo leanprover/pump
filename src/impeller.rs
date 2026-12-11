@@ -18,7 +18,7 @@ use tokio::{
 use crate::{
     AppState,
     data::{JobInput, Line, OutputVersion, Source},
-    storage::data::JobResultV0,
+    storage::{Pack, TmpPack, data::JobResultV0},
 };
 
 /// Approximate per-line overhead of a stored log line beyond its text, in
@@ -80,7 +80,12 @@ pub fn version_for_input(state: &AppState, input: &JobInput) -> OutputVersion {
     }
 }
 
-fn command_for_input(state: &AppState, input: &JobInput, threads: usize) -> Command {
+fn command_for_input(
+    state: &AppState,
+    input: &JobInput,
+    threads: usize,
+    pack: Option<&Path>,
+) -> Command {
     let impeller = &state.config.impeller;
     let mut cmd = Command::new(&impeller.cmd);
     cmd.env("LEAN_NUM_THREADS", threads.to_string());
@@ -111,6 +116,10 @@ fn command_for_input(state: &AppState, input: &JobInput, threads: usize) -> Comm
 
             if input.update {
                 cmd.arg("--update");
+            }
+
+            if let Some(pack) = pack {
+                cmd.arg("--pack").arg(pack);
             }
 
             for (flag, value) in [
@@ -268,8 +277,57 @@ async fn run_command(
     Ok((output, exit_code))
 }
 
+/// Check that the archive impeller created matches the hash in its output.
+///
+/// The archive is stored under its hash, so pump doesn't rely on impeller's
+/// output being well-formed.
+async fn check_pack(
+    tmp: TmpPack,
+    output: Option<&Value>,
+    log: &Mutex<Log>,
+    started: Timestamp,
+) -> Option<Pack> {
+    let expected = output
+        .and_then(|it| it.get("pack_sha256"))
+        .and_then(|it| it.as_str())
+        .map(|it| it.to_string());
+
+    let (tmp, actual) = tokio::task::spawn_blocking(move || {
+        let actual = tmp.sha256();
+        (tmp, actual)
+    })
+    .await
+    .expect("hashing should not panic");
+
+    let error = match (actual, expected) {
+        (Ok(None), None) => return None, // Not packed
+        (Ok(Some(actual)), Some(expected)) if actual == expected => {
+            return Some(Pack {
+                sha256: actual,
+                tmp,
+            });
+        }
+        (Ok(Some(actual)), Some(expected)) => {
+            format!("archive has sha256 {actual}, but impeller reported {expected:?}")
+        }
+        (Ok(Some(_)), None) => "impeller reported no sha256 for the archive".to_string(),
+        (Ok(None), Some(_)) => "impeller reported a sha256, but created no archive".to_string(),
+        (Err(e), _) => format!("{e:#}"),
+    };
+    push_line(
+        log,
+        started,
+        Line::PUMP,
+        format!("Discarding pack: {error}"),
+    );
+    None
+}
+
 /// Run impeller for an input, streaming its output into `log`. Always produces
 /// a result. Errors are recorded in the log.
+///
+/// If packing is enabled and succeeded, also returns the archive, still at its
+/// temporary location.
 pub async fn run(
     state: &AppState,
     input: JobInput,
@@ -277,12 +335,21 @@ pub async fn run(
     started: Timestamp,
     threads: usize,
     log: &Mutex<Log>,
-) -> JobResultV0 {
-    let cmd = command_for_input(state, &input, threads);
+) -> (JobResultV0, Option<Pack>) {
+    let result = async {
+        let pack = match &input {
+            JobInput::BuildVersion(_) if state.config.pack.enabled => Some(state.packs.tmp()?),
+            _ => None,
+        };
+        let pack_path = pack.as_ref().map(TmpPack::path);
+        let cmd = command_for_input(state, &input, threads, pack_path.as_deref());
+        let max_output_bytes = state.config.impeller.max_output_bytes;
+        let (output, exit_code) = run_command(cmd, log, started, max_output_bytes).await?;
+        anyhow::Ok((output, exit_code, pack))
+    }
+    .await;
 
-    let max_output_bytes = state.config.impeller.max_output_bytes;
-    let result = run_command(cmd, log, started, max_output_bytes).await;
-    let (output, exit_code) = result.unwrap_or_else(|e| {
+    let (output, exit_code, pack) = result.unwrap_or_else(|e| {
         warn!("Failed to run impeller for {input:?}: {e:#}");
         push_line(
             log,
@@ -290,12 +357,17 @@ pub async fn run(
             Line::PUMP,
             format!("Failed to run impeller: {e:#}"),
         );
-        (None, -1)
+        (None, -1, None)
     });
+
+    let pack = match pack {
+        Some(tmp) => check_pack(tmp, output.as_ref(), log, started).await,
+        None => None,
+    };
 
     let log = log.lock().unwrap().lines.clone();
 
-    JobResultV0 {
+    let result = JobResultV0 {
         version: version_for_input(state, &input),
         app_version: state.config.impeller.version,
         input,
@@ -305,7 +377,9 @@ pub async fn run(
         finished: Timestamp::now(),
         exit_code,
         log: Some(log),
-    }
+    };
+
+    (result, pack)
 }
 
 #[cfg(test)]

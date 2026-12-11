@@ -3,5 +3,9 @@
 args = ["--bubblewrap"]
 args_analyze_global = ["--fetch-external-metadata", "--github-token-gh"]
 
+[pack]
+enabled = true
+max_age = "168h"
+
 [clients.foo]
 password = "bar"

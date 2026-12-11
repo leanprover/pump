@@ -1,6 +1,7 @@
 mod batch;
 pub mod data;
 mod job;
+mod pack;
 
 use std::{
     fs,
@@ -12,7 +13,7 @@ use anyhow::Context;
 use serde::{Serialize, de::DeserializeOwned};
 use tempfile::NamedTempFile;
 
-pub use self::{batch::*, job::*};
+pub use self::{batch::*, job::*, pack::*};
 
 /// Read and parse a JSON file, returning `None` if it doesn't exist.
 fn read_json<T: DeserializeOwned>(path: &Path) -> anyhow::Result<Option<T>> {

@@ -2,6 +2,7 @@ mod callback;
 mod config;
 mod data;
 mod impeller;
+mod pack;
 mod runner;
 mod server;
 mod storage;
@@ -20,7 +21,7 @@ use tokio::{select, sync::Notify};
 use crate::{
     config::{Config, ConfigFile},
     runner::Runs,
-    storage::{BatchStore, JobStore},
+    storage::{BatchStore, JobStore, PackStore},
 };
 
 /// How often the scheduler and callbacks run even if nothing woke them up.
@@ -31,6 +32,7 @@ struct AppState {
     pub config: &'static Config,
     pub repos_dir: &'static Path,
     pub jobs: Arc<JobStore>,
+    pub packs: Arc<PackStore>,
     pub batches: Arc<Mutex<BatchStore>>,
     pub runs: Arc<Mutex<Runs>>,
     pub wake_scheduler: Arc<Notify>,
@@ -55,6 +57,10 @@ struct Args {
     /// Path to the directory to store job results in.
     #[arg(long, default_value = "job")]
     job_dir: PathBuf,
+
+    /// Path to the directory to store archives created by `lake pack` in.
+    #[arg(long, default_value = "packs")]
+    pack_dir: PathBuf,
 
     /// Path to the directory to cache git repos in.
     #[arg(long, default_value = "repos")]
@@ -105,17 +111,20 @@ async fn main() -> anyhow::Result<()> {
         config.impeller.version_build_version
     );
     info!("Threads available: {}", config.queue.threads_total);
+    info!("Packs enabled: {}", config.pack.enabled);
 
     fs::create_dir_all(&args.repos_dir)?;
 
     let repos_dir = Box::leak(Box::new(args.repos_dir));
     let jobs = JobStore::new(args.job_dir)?;
     let batches = BatchStore::new(args.batch_dir)?;
+    let packs = PackStore::new(args.pack_dir)?;
 
     let state = AppState {
         config,
         repos_dir,
         jobs: Arc::new(jobs),
+        packs: Arc::new(packs),
         batches: Arc::new(Mutex::new(batches)),
         runs: Arc::new(Mutex::new(Runs::default())),
         wake_scheduler: Arc::new(Notify::new()),
@@ -125,6 +134,7 @@ async fn main() -> anyhow::Result<()> {
     select! {
         res = server::run(state.clone()) => res,
         res = runner::run(state.clone()) => res,
-        res = callback::run(state) => res,
+        res = callback::run(state.clone()) => res,
+        res = pack::run(state) => res,
     }
 }

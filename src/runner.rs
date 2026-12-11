@@ -306,11 +306,18 @@ fn start_run(state: &AppState, runs: &mut Runs, job: Pending, threads: usize) {
 
     let state = state.clone();
     tokio::spawn(async move {
-        let result = impeller::run(&state, job.input, job.queued, started, threads, &log).await;
+        let (result, pack) =
+            impeller::run(&state, job.input, job.queued, started, threads, &log).await;
         info!("Finished {id} with exit code {}", result.exit_code);
 
-        // Store the result before removing the run so the job is never
-        // considered missing in between.
+        // Store the archive first so the result never references an archive
+        // that is yet to appear. Store the result before removing the run so
+        // the job is never considered missing in between.
+        if let Some(pack) = pack
+            && let Err(e) = state.packs.put(&pack)
+        {
+            error!("Failed to store pack of {id}: {e:#}");
+        }
         if let Err(e) = state.jobs.put(result) {
             error!("Failed to store result of {id}: {e:#}");
         }

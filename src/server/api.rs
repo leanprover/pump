@@ -1,5 +1,6 @@
 pub mod batch;
 pub mod job;
+pub mod pack;
 pub mod queue;
 
 use axum::{
