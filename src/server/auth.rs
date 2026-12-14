@@ -8,7 +8,8 @@ use axum_extra::headers::{Authorization, HeaderMapExt, authorization::Basic};
 use crate::AppState;
 
 /// A client that authenticated via HTTP basic auth against the `clients`
-/// section of the config.
+/// section of the config. The username is ignored and the password is treated
+/// as an auth token that identifies the client.
 pub struct AuthedClient {
     pub name: String,
 }
@@ -59,14 +60,11 @@ fn authenticate(
     state: &AppState,
     auth: &Authorization<Basic>,
 ) -> Result<AuthedClient, Unauthorized> {
-    state
+    let name = state
         .config
-        .clients
-        .get(auth.username())
-        .filter(|pw| *pw == auth.password())
+        .clients_by_token
+        .get(auth.password())
         .ok_or(Unauthorized)?;
 
-    Ok(AuthedClient {
-        name: auth.username().to_string(),
-    })
+    Ok(AuthedClient { name: name.clone() })
 }

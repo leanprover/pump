@@ -250,7 +250,7 @@ impl ConfigFile {
             },
         };
 
-        let mut clients = HashMap::new();
+        let mut clients_by_token = HashMap::new();
         for (username, client) in self.clients {
             let password = match (client.password, client.password_file) {
                 (Some(password), None) => password,
@@ -260,7 +260,9 @@ impl ConfigFile {
                     .to_string(),
                 _ => bail!("client {username:?} needs exactly one of password, password_file"),
             };
-            clients.insert(username, password);
+            if let Some(other) = clients_by_token.insert(password, username.clone()) {
+                bail!("clients {other:?} and {username:?} have the same password");
+            }
         }
 
         Ok(Config {
@@ -269,7 +271,7 @@ impl ConfigFile {
             queue,
             pack,
             callback,
-            clients,
+            clients_by_token,
         })
     }
 }
@@ -280,7 +282,8 @@ pub struct Config {
     pub queue: Queue,
     pub pack: Pack,
     pub callback: Callback,
-    pub clients: HashMap<String, String>,
+    /// Client names by their password, which acts as an auth token.
+    pub clients_by_token: HashMap<String, String>,
 }
 
 #[cfg(test)]

@@ -6,7 +6,8 @@ on behalf of users.
 ## API
 
 All endpoints accept and return JSON. The data types are documented in the code.
-Unknown fields are rejected. Authenticated endpoints use HTTP basic auth.
+Unknown fields are rejected. Authenticated endpoints require an auth token
+passed as the password of HTTP basic auth; the username is ignored.
 
 | Method   | Endpoint         | Auth | Description                                                 | Request                                                 | Response                              |
 | -------- | ---------------- | ---- | ----------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------- |
