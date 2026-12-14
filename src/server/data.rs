@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use jiff::Timestamp;
 use serde::Serialize;
@@ -27,6 +27,11 @@ pub struct Batch {
     ///
     /// Always `None` when the batch is retrieved without authentication.
     pub callback_url: Option<String>,
+
+    /// Additional headers sent with the callback request.
+    ///
+    /// Always empty when the batch is retrieved without authentication.
+    pub callback_headers: BTreeMap<String, String>,
 
     /// Whether the callback should receive the compact representation.
     pub callback_compact: bool,
@@ -174,6 +179,7 @@ mod tests {
             created: Timestamp::UNIX_EPOCH,
             running: false,
             callback_url: None,
+            callback_headers: BTreeMap::new(),
             callback_compact: true,
             jobs: Some(HashMap::new()),
             job_ids_queued: None,
@@ -188,6 +194,7 @@ mod tests {
                 "created": "1970-01-01T00:00:00Z",
                 "running": false,
                 "callback_url": null,
+                "callback_headers": {},
                 "callback_compact": true,
                 "job_ids_queued": [],
                 "job_ids_started": [],

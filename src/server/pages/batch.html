@@ -108,6 +108,10 @@
           ["Queued", String(counts.jobs_queued)],
           ["Not run", notRun ? String(notRun) : ""],
           ["Callback URL", batch.callback_url ?? ""],
+          [
+            "Callback headers",
+            Object.keys(batch.callback_headers ?? {}).join(", "),
+          ],
         ]);
 
         const rows = jobs.map(([job, state]) => {

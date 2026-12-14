@@ -285,6 +285,7 @@ fn batch_info(
         created: batch.created,
         running,
         callback_url: batch.callback_url.clone(),
+        callback_headers: batch.callback_headers.clone(),
         callback_compact: batch.callback_compact,
         jobs: Some(jobs),
         job_ids_queued: None,

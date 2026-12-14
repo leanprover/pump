@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     time::{Duration, Instant},
 };
 
@@ -14,13 +14,17 @@ use crate::{
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
-async fn post(client: &Client, url: &str, body: &api::Batch) -> anyhow::Result<()> {
-    client
-        .post(url)
-        .json(body)
-        .send()
-        .await?
-        .error_for_status()?;
+async fn post(
+    client: &Client,
+    url: &str,
+    headers: &BTreeMap<String, String>,
+    body: &api::Batch,
+) -> anyhow::Result<()> {
+    let mut request = client.post(url);
+    for (name, value) in headers {
+        request = request.header(name, value);
+    }
+    request.json(body).send().await?.error_for_status()?;
     Ok(())
 }
 
@@ -60,7 +64,7 @@ async fn tick_batch(
         body.compact();
     }
 
-    let Err(e) = post(client, url, &body).await else {
+    let Err(e) = post(client, url, &batch.callback_headers, &body).await else {
         return stop(state, &batch.id);
     };
 

@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use axum::{
     Json,
@@ -36,6 +36,7 @@ pub async fn get_by_id(
     let mut info = runner::get_batch_info(&state, &store, batch_state, &batch)?;
     if client.is_none() {
         info.callback_url = None;
+        info.callback_headers.clear();
     }
     if query.compact {
         info.compact();
@@ -52,6 +53,8 @@ pub struct PostRequest {
     pub min_app_version: Option<AppVersion>,
 
     pub callback_url: Option<String>,
+    #[serde(default)]
+    pub callback_headers: BTreeMap<String, String>,
     #[serde(default)]
     pub callback_compact: bool,
 }
@@ -100,6 +103,14 @@ pub async fn post(
         reqwest::Url::parse(url)
             .map_err(|e| Error::BadRequest(format!("invalid callback_url: {e}")))?;
     }
+    for (name, value) in &request.callback_headers {
+        reqwest::header::HeaderName::from_bytes(name.as_bytes()).map_err(|e| {
+            Error::BadRequest(format!("invalid callback header name {name:?}: {e}"))
+        })?;
+        reqwest::header::HeaderValue::from_str(value).map_err(|e| {
+            Error::BadRequest(format!("invalid value for callback header {name:?}: {e}"))
+        })?;
+    }
 
     let jobs = resolve_jobs(&state, &request).map_err(Error::BadRequest)?;
 
@@ -108,6 +119,7 @@ pub async fn post(
         user: client.name,
         created: Timestamp::now(),
         callback_url: request.callback_url,
+        callback_headers: request.callback_headers,
         callback_compact: request.callback_compact,
         jobs,
     };

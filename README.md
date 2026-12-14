@@ -18,7 +18,8 @@ Unknown fields are rejected. Authenticated endpoints use HTTP basic auth.
 | `GET`    | `/v1/queue`      | no   | Get the jobs currently in the queue and all active batches. | -                                                       | [`GetReply`](src/server/api/queue.rs) |
 | `GET`    | `/v1/queue/{id}` | no   | Get the current status of a job in the queue.               | [`GetRunQuery`](src/server/api/queue.rs) (query string) | [`Run`](src/server/data.rs)           |
 
-¹ Without authentication, sensitive data such as the callback URL is omitted.
+¹ Without authentication, sensitive data such as the callback URL and headers is
+omitted.
 
 ² The sha256 is the `pack_sha256` field of a build-version job's output.
 Archives are deleted automatically after some time.

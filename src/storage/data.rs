@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -47,6 +49,8 @@ pub struct BatchV0 {
     pub created: Timestamp,
 
     pub callback_url: Option<String>,
+    #[serde(default)]
+    pub callback_headers: BTreeMap<String, String>,
     #[serde(default)]
     pub callback_compact: bool,
 
