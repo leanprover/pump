@@ -13,6 +13,7 @@ use crate::{
 };
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+const USER_AGENT: &str = concat!("pump/", env!("CARGO_PKG_VERSION"));
 
 async fn post(
     client: &Client,
@@ -115,7 +116,10 @@ async fn tick(
 }
 
 pub async fn run(state: AppState) -> anyhow::Result<()> {
-    let client = Client::builder().timeout(REQUEST_TIMEOUT).build()?;
+    let client = Client::builder()
+        .timeout(REQUEST_TIMEOUT)
+        .user_agent(USER_AGENT)
+        .build()?;
     let mut attempts = HashMap::new();
 
     loop {
