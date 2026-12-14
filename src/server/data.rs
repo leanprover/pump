@@ -34,6 +34,8 @@ pub struct Batch {
     pub callback_headers: BTreeMap<String, String>,
 
     /// Whether the callback should receive the compact representation.
+    ///
+    /// Always false when the batch is retrieved without authentication.
     pub callback_compact: bool,
 
     /// Status of all jobs, by their job id.

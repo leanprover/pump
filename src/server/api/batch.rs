@@ -37,6 +37,7 @@ pub async fn get_by_id(
     if client.is_none() {
         info.callback_url = None;
         info.callback_headers.clear();
+        info.callback_compact = false;
     }
     if query.compact {
         info.compact();
