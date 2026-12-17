@@ -22,16 +22,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1796999726,
-        "narHash": "sha256-QH4+XVgZ0Bb4L/6UaW+tMnegv3CV+PiZp3tsVV7GdUo=",
+        "lastModified": 1797519352,
+        "narHash": "sha256-M3MM5oZZZG5BjopWivk9dfqvYsqnTv1SlamfgAkUYeU=",
         "owner": "leanprover",
         "repo": "impeller",
-        "rev": "e7341280ce02611c9125fa7042b146f422923028",
+        "rev": "42f9d9fea6c96ca470113e41469331bd20b179e4",
         "type": "github"
       },
       "original": {
         "owner": "leanprover",
-        "ref": "v0.1.0",
+        "ref": "v0.2.0",
         "repo": "impeller",
         "type": "github"
       }

@@ -3,7 +3,7 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     crane.url = "github:ipetkov/crane";
 
-    impeller.url = "github:leanprover/impeller/v0.1.0";
+    impeller.url = "github:leanprover/impeller/v0.2.0";
     impeller.inputs.nixpkgs.follows = "nixpkgs";
   };
 
