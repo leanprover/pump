@@ -49,6 +49,14 @@ pub struct Impeller {
     /// Maximum size of impeller's output file in bytes. Larger outputs are
     /// discarded, making the run fail.
     pub max_output_bytes: u64,
+
+    /// Per-step timeouts for build-version, passed to impeller as
+    /// `--<step>-timeout`. Steps without a timeout may run indefinitely.
+    pub update_timeout: Option<Duration>,
+    pub build_timeout: Option<Duration>,
+    pub pack_timeout: Option<Duration>,
+    pub test_timeout: Option<Duration>,
+    pub lint_timeout: Option<Duration>,
 }
 
 #[derive(Deserialize)]
@@ -71,6 +79,12 @@ pub struct FImpeller {
     pub max_log_bytes: Option<usize>,
 
     pub max_output_bytes: Option<u64>,
+
+    pub update_timeout: Option<SignedDuration>,
+    pub build_timeout: Option<SignedDuration>,
+    pub pack_timeout: Option<SignedDuration>,
+    pub test_timeout: Option<SignedDuration>,
+    pub lint_timeout: Option<SignedDuration>,
 }
 
 impl Default for FImpeller {
@@ -202,6 +216,17 @@ impl ConfigFile {
         out.trim().parse().map_err(|it| anyhow!("{it}"))
     }
 
+    fn timeout(name: &str, timeout: Option<SignedDuration>) -> anyhow::Result<Option<Duration>> {
+        timeout
+            .map(|d| {
+                Duration::try_from(d)
+                    .ok()
+                    .filter(|d| !d.is_zero())
+                    .ok_or_else(|| anyhow!("impeller.{name} must be positive"))
+            })
+            .transpose()
+    }
+
     pub fn resolve(self) -> anyhow::Result<Config> {
         let server = Server {
             address: self
@@ -223,6 +248,11 @@ impl ConfigFile {
             version_build_version: Self::get_output_version(&impeller_cmd, "build-version")?,
             max_log_bytes: self.impeller.max_log_bytes.unwrap_or(16 * 1024 * 1024), // 16 MiB
             max_output_bytes: self.impeller.max_output_bytes.unwrap_or(1024 * 1024), // 1 MiB
+            update_timeout: Self::timeout("update_timeout", self.impeller.update_timeout)?,
+            build_timeout: Self::timeout("build_timeout", self.impeller.build_timeout)?,
+            pack_timeout: Self::timeout("pack_timeout", self.impeller.pack_timeout)?,
+            test_timeout: Self::timeout("test_timeout", self.impeller.test_timeout)?,
+            lint_timeout: Self::timeout("lint_timeout", self.impeller.lint_timeout)?,
         };
 
         let queue = Queue {
@@ -294,5 +324,16 @@ mod tests {
     fn pack_max_age() {
         let config: ConfigFile = toml::from_str("[pack]\nmax_age = \"168h\"").unwrap();
         assert_eq!(config.pack.max_age.unwrap().as_secs(), 7 * 24 * 3600);
+    }
+
+    #[test]
+    fn impeller_timeouts() {
+        let config: ConfigFile = toml::from_str("[impeller]\nbuild_timeout = \"2h\"").unwrap();
+        let build = ConfigFile::timeout("build_timeout", config.impeller.build_timeout).unwrap();
+        assert_eq!(build, Some(Duration::from_secs(2 * 3600)));
+        let test = ConfigFile::timeout("test_timeout", config.impeller.test_timeout).unwrap();
+        assert_eq!(test, None);
+        assert!(ConfigFile::timeout("x", Some(SignedDuration::ZERO)).is_err());
+        assert!(ConfigFile::timeout("x", Some(SignedDuration::from_secs(-1))).is_err());
     }
 }

@@ -122,6 +122,19 @@ fn command_for_input(
                 cmd.arg("--pack").arg(pack);
             }
 
+            for (step, timeout) in [
+                ("update", impeller.update_timeout),
+                ("build", impeller.build_timeout),
+                ("pack", impeller.pack_timeout),
+                ("test", impeller.test_timeout),
+                ("lint", impeller.lint_timeout),
+            ] {
+                if let Some(timeout) = timeout {
+                    cmd.arg(format!("--{step}-timeout"))
+                        .arg(timeout.as_secs_f64().to_string());
+                }
+            }
+
             for (flag, value) in [
                 ("build", input.build),
                 ("test", input.test),
